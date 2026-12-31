@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Camera Sender (P2P)</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    body { font-family: sans-serif; background: #111; color: #fff; text-align: center; padding: 20px; }
+    input, button { padding: 12px; font-size: 16px; margin: 8px; border-radius: 8px; border: none; }
+    input { width: 80%; max-width: 300px; text-align: center; }
+    button { background: #10b981; color: #fff; cursor: pointer; font-weight: bold; }
+    button:disabled { background: #555; }
+    video { width: 100%; max-width: 400px; margin-top: 20px; border-radius: 12px; background: #000; }
+    .status { margin-top: 10px; color: #38bdf8; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>📷 Camera Phone</h2>
+  <p>අංක 10ක Room ID එකක් ඇතුළත් කරන්න:</p>
+  <input type="text" id="roomId" maxlength="10" placeholder="උදා: 1234567890" />
+  <br>
+  <button id="startBtn">Start Camera & Create Room</button>
+  <div class="status" id="status">සූදානම්...</div>
+  <video id="localVideo" autoplay playsinline muted></video>
+
+  <script>
+    const roomIdInput = document.getElementById('roomId');
+    const startBtn = document.getElementById('startBtn');
+    const statusEl = document.getElementById('status');
+    const localVideo = document.getElementById('localVideo');
+
+    let peer = null;
+    let localStream = null;
+
+    startBtn.addEventListener('click', async () => {
+      const roomId = roomIdInput.value.trim();
+      if (!/^\d{10}$/.test(roomId)) {
+        alert("කරුණාකර හරියටම අංක 10ක් ඇතුළත් කරන්න!");
+        return;
+      }
+
+      startBtn.disabled = true;
+      statusEl.textContent = "කැමරාව open කරමින් පවතී...";
+
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" }, // පිටුපස කැමරාව
+          audio: false
+        });
+        localVideo.srcObject = localStream;
+
+        // ආරක්ෂිත P2P ID එකක් සෑදීම
+        peer = new Peer('p2p-cam-' + roomId);
+
+        peer.on('open', (id) => {
+          statusEl.textContent = `Room සූදානම්! ID: ${roomId} (Viewer සම්බන්ධ වන තෙක් රැඳී සිටී...)`;
+        });
+
+        // Viewer phone එකෙන් call එකක් ආ විට පිළිතුරු දීම
+        peer.on('call', (call) => {
+          statusEl.textContent = "Viewer සම්බන්ධ විය! වීඩියෝ යවමින් පවතී...";
+          call.answer(localStream);
+          call.on('close', () => {
+            statusEl.textContent = "Viewer ඉවත් විය.";
+          });
+        });
+
+        peer.on('error', (err) => {
+          statusEl.textContent = "දෝෂයක්: " + err.message;
+          startBtn.disabled = false;
+        });
+
+      } catch (err) {
+        statusEl.textContent = "කැමරාවට අවසර ලබා දෙන්න: " + err.message;
+        startBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
