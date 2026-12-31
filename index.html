@@ -3,35 +3,135 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Camera Phone - Connect (P2P)</title>
+  <title>Camera & GPS Sender</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    body { font-family: Arial, sans-serif; background: #111; color: #fff; text-align: center; padding: 20px; }
-    input, button { padding: 12px; font-size: 16px; margin: 8px; border-radius: 8px; border: none; }
-    input { width: 80%; max-width: 300px; text-align: center; }
-    button { background: #10b981; color: #fff; cursor: pointer; font-weight: bold; }
-    button:disabled { background: #555; }
-    video { width: 100%; max-width: 400px; margin-top: 20px; border-radius: 12px; background: #000; }
-    .status { margin-top: 10px; color: #38bdf8; font-weight: bold; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 24px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      text-align: center;
+    }
+    h2 { font-size: 1.4rem; margin-bottom: 6px; color: #38bdf8; }
+    .subtitle { font-size: 0.85rem; color: #94a3b8; margin-bottom: 20px; }
+    .input-group { margin-bottom: 16px; }
+    input {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #fff;
+      font-size: 1.1rem;
+      letter-spacing: 2px;
+      text-align: center;
+      outline: none;
+    }
+    input:focus { border-color: #38bdf8; }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #10b981, #059669);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    button:disabled { background: #475569; cursor: not-allowed; }
+    .badges {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 16px 0;
+    }
+    .badge {
+      flex: 1;
+      background: #0f172a;
+      padding: 8px 6px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      color: #94a3b8;
+      border: 1px solid #334155;
+    }
+    .badge.active { color: #34d399; border-color: #10b981; background: rgba(16, 185, 129, 0.1); }
+    .badge.error { color: #f87171; border-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    .status {
+      font-size: 0.9rem;
+      color: #38bdf8;
+      margin-bottom: 14px;
+      min-height: 20px;
+    }
+    video {
+      width: 100%;
+      border-radius: 14px;
+      background: #000;
+      border: 1px solid #334155;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+    }
+    .gps-box {
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 10px;
+      display: none;
+    }
   </style>
 </head>
 <body>
-  <h2>Camera Phone</h2>
-  <p>Enter the 10-digit Room ID from the viewer phone:</p>
-  <input type="text" id="roomId" maxlength="10" placeholder="e.g. 1234567890" />
-  <br>
-  <button id="connectBtn">Open Camera & Connect</button>
-  <div class="status" id="status">Ready</div>
-  <video id="localVideo" autoplay playsinline muted></video>
+  <div class="card">
+    <h2>Live Camera & GPS</h2>
+    <p class="subtitle">Enter the 10-digit Room ID and allow Camera, Mic & Location permissions.</p>
+
+    <div class="input-group">
+      <input type="text" id="roomId" maxlength="10" inputmode="numeric" placeholder="Enter 10-digit Room ID" />
+    </div>
+
+    <button id="connectBtn">Start Sharing (Video, Audio & GPS)</button>
+
+    <div class="badges">
+      <div class="badge" id="camBadge">Cam: Off</div>
+      <div class="badge" id="micBadge">Mic: Off</div>
+      <div class="badge" id="gpsBadge">GPS: Off</div>
+    </div>
+
+    <div class="status" id="status">Ready to connect</div>
+    <video id="localVideo" autoplay playsinline muted></video>
+    <div class="gps-box" id="gpsBox">Waiting for exact GPS fix...</div>
+  </div>
 
   <script>
     const roomIdInput = document.getElementById('roomId');
     const connectBtn = document.getElementById('connectBtn');
     const statusEl = document.getElementById('status');
     const localVideo = document.getElementById('localVideo');
+    const camBadge = document.getElementById('camBadge');
+    const micBadge = document.getElementById('micBadge');
+    const gpsBadge = document.getElementById('gpsBadge');
+    const gpsBox = document.getElementById('gpsBox');
 
     let peer = null;
-    let localStream = null;
+    let dataConn = null;
+    let gpsWatchId = null;
 
     connectBtn.addEventListener('click', async () => {
       const roomId = roomIdInput.value.trim();
@@ -41,37 +141,94 @@
       }
 
       connectBtn.disabled = true;
-      statusEl.textContent = "Opening camera...";
+      statusEl.textContent = "Requesting Camera & Mic permissions...";
 
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({
+        const localStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: "environment" },
-          audio: false
+          audio: true
         });
         localVideo.srcObject = localStream;
+        camBadge.textContent = "Cam: Live";
+        camBadge.classList.add('active');
+        micBadge.textContent = "Mic: Live";
+        micBadge.classList.add('active');
 
+        statusEl.textContent = "Connecting to Viewer...";
         peer = new Peer();
 
         peer.on('open', () => {
-          statusEl.textContent = "Connecting to viewer phone...";
-          const call = peer.call('p2p-room-' + roomId, localStream);
+          const targetId = 'p2p-room-' + roomId;
 
+          // Send video + audio stream
+          const call = peer.call(targetId, localStream);
           call.on('close', () => {
             statusEl.textContent = "Connection closed.";
             connectBtn.disabled = false;
           });
+
+          // Open data channel for live GPS
+          dataConn = peer.connect(targetId);
+          dataConn.on('open', () => {
+            statusEl.textContent = "Connected! Streaming Video, Audio & GPS";
+            startGpsTracking();
+          });
         });
 
         peer.on('error', (err) => {
-          statusEl.textContent = "Error: Check the Room ID (" + err.type + ")";
+          statusEl.textContent = "Error: Check Room ID (" + err.type + ")";
           connectBtn.disabled = false;
         });
 
       } catch (err) {
-        statusEl.textContent = "Camera permission error: " + err.message;
+        statusEl.textContent = "Permission error: " + err.message;
+        camBadge.classList.add('error');
+        micBadge.classList.add('error');
         connectBtn.disabled = false;
       }
     });
+
+    function startGpsTracking() {
+      if (!navigator.geolocation) {
+        gpsBadge.textContent = "GPS: N/A";
+        gpsBadge.classList.add('error');
+        return;
+      }
+
+      gpsBox.style.display = 'block';
+      gpsBox.textContent = "Please turn ON Location / GPS on your phone...";
+
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (position) => {
+          const { latitude, longitude, accuracy } = position.coords;
+          gpsBadge.textContent = "GPS: Live";
+          gpsBadge.classList.remove('error');
+          gpsBadge.classList.add('active');
+
+          gpsBox.innerHTML = `Lat: ${latitude.toFixed(6)} | Lng: ${longitude.toFixed(6)}<br>Accuracy: ±${Math.round(accuracy)}m`;
+
+          if (dataConn && dataConn.open) {
+            dataConn.send({
+              type: 'gps',
+              lat: latitude,
+              lng: longitude,
+              accuracy: accuracy
+            });
+          }
+        },
+        (error) => {
+          gpsBadge.textContent = "GPS: Off";
+          gpsBadge.classList.remove('active');
+          gpsBadge.classList.add('error');
+          gpsBox.textContent = "GPS Error: Please enable Location services (" + error.message + ")";
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 15000
+        }
+      );
+    }
   </script>
 </body>
 </html>
