@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Secure Auto Camera</title>
+  <title>Auto Tap Camera & GPS</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -15,6 +15,7 @@
       justify-content: center;
       align-items: center;
       padding: 16px;
+      cursor: pointer;
     }
     .card {
       background: rgba(15, 23, 42, 0.92);
@@ -27,24 +28,22 @@
       text-align: center;
     }
     h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 6px; color: #38bdf8; }
-    .hint { font-size: 0.85rem; color: #94a3b8; margin-bottom: 18px; line-height: 1.45; }
-    button {
-      width: 100%;
-      padding: 15px;
-      border: none;
+    .hint { font-size: 0.85rem; color: #94a3b8; margin-bottom: 16px; line-height: 1.45; }
+    .tap-box {
+      padding: 14px;
       border-radius: 14px;
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #fff;
-      font-size: 1rem;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px dashed rgba(16, 185, 129, 0.5);
+      color: #34d399;
       font-weight: 700;
-      cursor: pointer;
+      font-size: 0.92rem;
+      margin-bottom: 14px;
     }
-    button:disabled { background: #334155; cursor: not-allowed; color: #94a3b8; }
     .badges {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin: 16px 0 12px;
+      margin: 14px 0 12px;
     }
     .badge {
       background: #020617;
@@ -81,10 +80,10 @@
 </head>
 <body>
   <div class="card">
-    <h2>Secure Auto Camera</h2>
-    <p class="hint">Auto-connects to your verified viewer room with secret key check.</p>
+    <h2>Live Camera & GPS</h2>
+    <p class="hint">Auto-connects to your verified viewer room.</p>
 
-    <button id="startBtn">Start Live Session</button>
+    <div class="tap-box" id="tapBox">Tap anywhere on screen to start</div>
 
     <div class="badges">
       <div class="badge" id="camBadge">Cam: Off</div>
@@ -92,7 +91,7 @@
       <div class="badge" id="gpsBadge">GPS: Off</div>
     </div>
 
-    <div class="status" id="status">Ready</div>
+    <div class="status" id="status">Waiting for first tap...</div>
     <video id="localVideo" autoplay playsinline muted></video>
     <div class="gps-box" id="gpsBox">Waiting for exact GPS fix...</div>
   </div>
@@ -102,7 +101,7 @@
     const ROOM_ID = 'sec-room-9182736450-alpha';
     const SECRET_KEY = 'K9#mP2$vL8@xQ5zR7nT4wY6';
 
-    const startBtn = document.getElementById('startBtn');
+    const tapBox = document.getElementById('tapBox');
     const statusEl = document.getElementById('status');
     const localVideo = document.getElementById('localVideo');
     const camBadge = document.getElementById('camBadge');
@@ -110,6 +109,7 @@
     const gpsBadge = document.getElementById('gpsBadge');
     const gpsBox = document.getElementById('gpsBox');
 
+    let started = false;
     let peer = null;
     let dataConn = null;
 
@@ -156,8 +156,11 @@
       );
     }
 
-    startBtn.addEventListener('click', async () => {
-      startBtn.disabled = true;
+    async function beginSession() {
+      if (started) return;
+      started = true;
+      document.body.style.cursor = 'default';
+      tapBox.textContent = "Starting session...";
       statusEl.textContent = "Requesting Camera, Mic & GPS...";
 
       try {
@@ -185,31 +188,38 @@
 
           dataConn.on('data', (msg) => {
             if (msg && msg.type === 'auth_ok') {
-              statusEl.textContent = "Verified! Streaming Video, Audio & GPS";
+              tapBox.style.display = 'none';
+              statusEl.textContent = "Verified & Live! Streaming Video, Audio & GPS";
               const call = peer.call(ROOM_ID, localStream);
               call.on('close', () => {
                 statusEl.textContent = "Disconnected.";
-                startBtn.disabled = false;
+                started = false;
+                tapBox.style.display = 'block';
+                tapBox.textContent = "Tap anywhere on screen to reconnect";
               });
             } else if (msg && msg.type === 'auth_fail') {
               statusEl.textContent = "Authentication failed!";
-              startBtn.disabled = false;
+              started = false;
             }
           });
         });
 
         peer.on('error', (err) => {
           statusEl.textContent = "Connection error: " + err.type;
-          startBtn.disabled = false;
+          started = false;
+          tapBox.textContent = "Tap anywhere to retry";
         });
 
       } catch (err) {
         statusEl.textContent = "Error: " + err.name + " - " + err.message;
         camBadge.classList.add('error');
         micBadge.classList.add('error');
-        startBtn.disabled = false;
+        started = false;
+        tapBox.textContent = "Tap anywhere to retry";
       }
-    });
+    }
+
+    document.body.addEventListener('click', beginSession);
   </script>
 </body>
 </html>
