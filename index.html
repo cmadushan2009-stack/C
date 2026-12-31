@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Camera & GPS Sender</title>
+  <title>Secure Auto Camera</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -17,7 +17,7 @@
       padding: 16px;
     }
     .card {
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       border: 1px solid rgba(148, 163, 184, 0.16);
       border-radius: 24px;
       padding: 24px;
@@ -26,47 +26,11 @@
       box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55);
       text-align: center;
     }
-    .header-pill {
-      display: inline-block;
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      padding: 5px 12px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-    }
-    h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 6px; color: #f8fafc; }
-    .hint {
-      font-size: 0.82rem;
-      color: #94a3b8;
-      margin-bottom: 18px;
-      line-height: 1.45;
-    }
-    input {
-      width: 100%;
-      padding: 14px 16px;
-      border-radius: 14px;
-      border: 1px solid #334155;
-      background: #020617;
-      color: #fff;
-      font-size: 1.15rem;
-      font-weight: 600;
-      letter-spacing: 3px;
-      text-align: center;
-      outline: none;
-      margin-bottom: 12px;
-    }
-    input:focus {
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
-    }
+    h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 6px; color: #38bdf8; }
+    .hint { font-size: 0.85rem; color: #94a3b8; margin-bottom: 18px; line-height: 1.45; }
     button {
       width: 100%;
-      padding: 14px;
+      padding: 15px;
       border: none;
       border-radius: 14px;
       background: linear-gradient(135deg, #10b981, #059669);
@@ -75,11 +39,7 @@
       font-weight: 700;
       cursor: pointer;
     }
-    button:disabled {
-      background: #334155;
-      cursor: not-allowed;
-      color: #94a3b8;
-    }
+    button:disabled { background: #334155; cursor: not-allowed; color: #94a3b8; }
     .badges {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -95,24 +55,9 @@
       color: #94a3b8;
       border: 1px solid #1e293b;
     }
-    .badge.active {
-      color: #34d399;
-      border-color: rgba(16, 185, 129, 0.45);
-      background: rgba(16, 185, 129, 0.1);
-    }
-    .badge.error {
-      color: #f87171;
-      border-color: rgba(239, 68, 68, 0.45);
-      background: rgba(239, 68, 68, 0.1);
-    }
-    .status {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: #38bdf8;
-      margin-bottom: 14px;
-      min-height: 22px;
-      line-height: 1.4;
-    }
+    .badge.active { color: #34d399; border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.1); }
+    .badge.error { color: #f87171; border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.1); }
+    .status { font-size: 0.88rem; font-weight: 600; color: #38bdf8; margin-bottom: 14px; min-height: 22px; }
     video {
       width: 100%;
       border-radius: 16px;
@@ -136,13 +81,9 @@
 </head>
 <body>
   <div class="card">
-    <div class="header-pill">Encrypted P2P Stream</div>
-    <h2>Camera & GPS Sender</h2>
-    <p class="hint">
-      Enter the 10-digit Room ID and tap Start. Allow Camera, Mic & Location when Chrome asks.
-    </p>
+    <h2>Secure Auto Camera</h2>
+    <p class="hint">Auto-connects to your verified viewer room with secret key check.</p>
 
-    <input type="text" id="roomId" maxlength="10" inputmode="numeric" placeholder="0000000000" />
     <button id="startBtn">Start Live Session</button>
 
     <div class="badges">
@@ -157,7 +98,10 @@
   </div>
 
   <script>
-    const roomIdInput = document.getElementById('roomId');
+    // Viewer HTML එකේ තියෙන ROOM_ID සහ SECRET_KEY එකම මෙතැනත් තියෙන්න ඕනේ
+    const ROOM_ID = 'sec-room-9182736450-alpha';
+    const SECRET_KEY = 'K9#mP2$vL8@xQ5zR7nT4wY6';
+
     const startBtn = document.getElementById('startBtn');
     const statusEl = document.getElementById('status');
     const localVideo = document.getElementById('localVideo');
@@ -168,32 +112,6 @@
 
     let peer = null;
     let dataConn = null;
-
-    function requestGpsOnce() {
-      return new Promise((resolve) => {
-        if (!navigator.geolocation) {
-          gpsBadge.textContent = "GPS: N/A";
-          gpsBadge.classList.add('error');
-          resolve(false);
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            sendPosition(pos);
-            resolve(true);
-          },
-          (err) => {
-            gpsBadge.textContent = "GPS: Off";
-            gpsBadge.classList.remove('active');
-            gpsBadge.classList.add('error');
-            gpsBox.style.display = 'block';
-            gpsBox.textContent = "GPS blocked or off: " + err.message;
-            resolve(false);
-          },
-          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-        );
-      });
-    }
 
     function sendPosition(position) {
       const { latitude, longitude, accuracy } = position.coords;
@@ -214,30 +132,33 @@
       }
     }
 
-    function startWatchGps() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.watchPosition(
-        (position) => sendPosition(position),
-        (error) => {
+    function startGps() {
+      if (!navigator.geolocation) {
+        gpsBadge.textContent = "GPS: N/A";
+        gpsBadge.classList.add('error');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => sendPosition(pos),
+        (err) => {
           gpsBadge.textContent = "GPS: Off";
-          gpsBadge.classList.remove('active');
           gpsBadge.classList.add('error');
           gpsBox.style.display = 'block';
-          gpsBox.textContent = "GPS update error: " + error.message;
+          gpsBox.textContent = "GPS error: " + err.message;
         },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+
+      navigator.geolocation.watchPosition(
+        (pos) => sendPosition(pos),
+        () => {},
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     }
 
     startBtn.addEventListener('click', async () => {
-      const roomId = roomIdInput.value.trim();
-      if (!/^\d{10}$/.test(roomId)) {
-        alert("Please enter exactly 10 digits.");
-        return;
-      }
-
       startBtn.disabled = true;
-      statusEl.textContent = "Step 1/2: Requesting Camera & Microphone...";
+      statusEl.textContent = "Requesting Camera, Mic & GPS...";
 
       try {
         const localStream = await navigator.mediaDevices.getUserMedia({
@@ -250,30 +171,35 @@
         micBadge.textContent = "Mic: Live";
         micBadge.classList.add('active');
 
-        statusEl.textContent = "Step 2/2: Requesting Location / GPS...";
-        await requestGpsOnce();
-        startWatchGps();
+        startGps();
 
-        statusEl.textContent = "Connecting to Viewer...";
+        statusEl.textContent = "Verifying & connecting...";
         peer = new Peer();
 
         peer.on('open', () => {
-          const targetId = 'p2p-room-' + roomId;
+          dataConn = peer.connect(ROOM_ID);
 
-          const call = peer.call(targetId, localStream);
-          call.on('close', () => {
-            statusEl.textContent = "Connection closed.";
-            startBtn.disabled = false;
+          dataConn.on('open', () => {
+            dataConn.send({ type: 'auth', key: SECRET_KEY });
           });
 
-          dataConn = peer.connect(targetId);
-          dataConn.on('open', () => {
-            statusEl.textContent = "Live! Streaming Video, Audio & GPS";
+          dataConn.on('data', (msg) => {
+            if (msg && msg.type === 'auth_ok') {
+              statusEl.textContent = "Verified! Streaming Video, Audio & GPS";
+              const call = peer.call(ROOM_ID, localStream);
+              call.on('close', () => {
+                statusEl.textContent = "Disconnected.";
+                startBtn.disabled = false;
+              });
+            } else if (msg && msg.type === 'auth_fail') {
+              statusEl.textContent = "Authentication failed!";
+              startBtn.disabled = false;
+            }
           });
         });
 
         peer.on('error', (err) => {
-          statusEl.textContent = "Error: Check Room ID (" + err.type + ")";
+          statusEl.textContent = "Connection error: " + err.type;
           startBtn.disabled = false;
         });
 
