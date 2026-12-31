@@ -8,7 +8,7 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
     body {
-      background: linear-gradient(135deg, #0f172a, #1e293b);
+      background: radial-gradient(circle at top, #1e293b, #090d16);
       color: #f8fafc;
       min-height: 100vh;
       display: flex;
@@ -17,72 +17,112 @@
       padding: 16px;
     }
     .card {
-      background: rgba(30, 41, 59, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 20px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 24px;
       padding: 24px;
       width: 100%;
       max-width: 420px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55);
       text-align: center;
     }
-    h2 { font-size: 1.4rem; margin-bottom: 6px; color: #38bdf8; }
-    .subtitle { font-size: 0.85rem; color: #94a3b8; margin-bottom: 20px; }
-    .input-group { margin-bottom: 16px; }
+    .header-pill {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 6px; color: #f8fafc; }
+    .hint {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
     input {
       width: 100%;
-      padding: 14px;
-      border-radius: 12px;
+      padding: 14px 16px;
+      border-radius: 14px;
       border: 1px solid #334155;
-      background: #0f172a;
+      background: #020617;
       color: #fff;
-      font-size: 1.1rem;
-      letter-spacing: 2px;
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 3px;
       text-align: center;
       outline: none;
+      margin-bottom: 12px;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    input:focus { border-color: #38bdf8; }
+    input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
     button {
       width: 100%;
       padding: 14px;
       border: none;
-      border-radius: 12px;
-      background: linear-gradient(90deg, #10b981, #059669);
+      border-radius: 14px;
+      background: linear-gradient(135deg, #10b981, #059669);
       color: #fff;
       font-size: 1rem;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
-      transition: opacity 0.2s;
+      box-shadow: 0 10px 20px rgba(16, 185, 129, 0.22);
+      transition: transform 0.15s, opacity 0.2s;
     }
-    button:disabled { background: #475569; cursor: not-allowed; }
+    button:active:not(:disabled) { transform: scale(0.99); }
+    button:disabled {
+      background: #334155;
+      box-shadow: none;
+      cursor: not-allowed;
+      color: #94a3b8;
+    }
     .badges {
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin: 16px 0;
+      margin: 16px 0 12px;
     }
     .badge {
-      flex: 1;
-      background: #0f172a;
-      padding: 8px 6px;
-      border-radius: 10px;
-      font-size: 0.75rem;
+      background: #020617;
+      padding: 9px 6px;
+      border-radius: 12px;
+      font-size: 0.76rem;
+      font-weight: 600;
       color: #94a3b8;
-      border: 1px solid #334155;
+      border: 1px solid #1e293b;
     }
-    .badge.active { color: #34d399; border-color: #10b981; background: rgba(16, 185, 129, 0.1); }
-    .badge.error { color: #f87171; border-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    .badge.active {
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.1);
+    }
+    .badge.error {
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.1);
+    }
     .status {
-      font-size: 0.9rem;
+      font-size: 0.88rem;
+      font-weight: 600;
       color: #38bdf8;
       margin-bottom: 14px;
-      min-height: 20px;
+      min-height: 22px;
     }
     video {
       width: 100%;
-      border-radius: 14px;
-      background: #000;
-      border: 1px solid #334155;
+      border-radius: 16px;
+      background: #020617;
+      border: 1px solid #1e293b;
       aspect-ratio: 4/3;
       object-fit: cover;
     }
@@ -90,23 +130,25 @@
       margin-top: 12px;
       font-size: 0.8rem;
       color: #cbd5e1;
-      background: #0f172a;
-      padding: 10px;
-      border-radius: 10px;
+      background: #020617;
+      border: 1px solid #1e293b;
+      padding: 11px;
+      border-radius: 12px;
       display: none;
+      line-height: 1.5;
     }
   </style>
 </head>
 <body>
   <div class="card">
-    <h2>Live Camera & GPS</h2>
-    <p class="subtitle">Enter the 10-digit Room ID and allow Camera, Mic & Location permissions.</p>
+    <div class="header-pill">Encrypted P2P Stream</div>
+    <h2>Camera & GPS Sender</h2>
+    <p class="hint">
+      Enter the 10-digit Room ID and tap Start. Tap <strong>Allow</strong> on the browser prompts for Camera, Mic & Location.
+    </p>
 
-    <div class="input-group">
-      <input type="text" id="roomId" maxlength="10" inputmode="numeric" placeholder="Enter 10-digit Room ID" />
-    </div>
-
-    <button id="connectBtn">Start Sharing (Video, Audio & GPS)</button>
+    <input type="text" id="roomId" maxlength="10" inputmode="numeric" placeholder="0000000000" />
+    <button id="startBtn">Start Live Session</button>
 
     <div class="badges">
       <div class="badge" id="camBadge">Cam: Off</div>
@@ -114,14 +156,14 @@
       <div class="badge" id="gpsBadge">GPS: Off</div>
     </div>
 
-    <div class="status" id="status">Ready to connect</div>
+    <div class="status" id="status">Ready</div>
     <video id="localVideo" autoplay playsinline muted></video>
     <div class="gps-box" id="gpsBox">Waiting for exact GPS fix...</div>
   </div>
 
   <script>
     const roomIdInput = document.getElementById('roomId');
-    const connectBtn = document.getElementById('connectBtn');
+    const startBtn = document.getElementById('startBtn');
     const statusEl = document.getElementById('status');
     const localVideo = document.getElementById('localVideo');
     const camBadge = document.getElementById('camBadge');
@@ -131,17 +173,16 @@
 
     let peer = null;
     let dataConn = null;
-    let gpsWatchId = null;
 
-    connectBtn.addEventListener('click', async () => {
+    startBtn.addEventListener('click', async () => {
       const roomId = roomIdInput.value.trim();
       if (!/^\d{10}$/.test(roomId)) {
         alert("Please enter exactly 10 digits.");
         return;
       }
 
-      connectBtn.disabled = true;
-      statusEl.textContent = "Requesting Camera & Mic permissions...";
+      startBtn.disabled = true;
+      statusEl.textContent = "Step 1/2: Allow Camera & Microphone...";
 
       try {
         const localStream = await navigator.mediaDevices.getUserMedia({
@@ -154,37 +195,37 @@
         micBadge.textContent = "Mic: Live";
         micBadge.classList.add('active');
 
-        statusEl.textContent = "Connecting to Viewer...";
+        statusEl.textContent = "Step 2/2: Allow Location / GPS...";
+        startGpsTracking();
+
         peer = new Peer();
 
         peer.on('open', () => {
           const targetId = 'p2p-room-' + roomId;
+          statusEl.textContent = "Connecting to Viewer...";
 
-          // Send video + audio stream
           const call = peer.call(targetId, localStream);
           call.on('close', () => {
             statusEl.textContent = "Connection closed.";
-            connectBtn.disabled = false;
+            startBtn.disabled = false;
           });
 
-          // Open data channel for live GPS
           dataConn = peer.connect(targetId);
           dataConn.on('open', () => {
-            statusEl.textContent = "Connected! Streaming Video, Audio & GPS";
-            startGpsTracking();
+            statusEl.textContent = "Live! Streaming Video, Audio & GPS";
           });
         });
 
         peer.on('error', (err) => {
           statusEl.textContent = "Error: Check Room ID (" + err.type + ")";
-          connectBtn.disabled = false;
+          startBtn.disabled = false;
         });
 
       } catch (err) {
         statusEl.textContent = "Permission error: " + err.message;
         camBadge.classList.add('error');
         micBadge.classList.add('error');
-        connectBtn.disabled = false;
+        startBtn.disabled = false;
       }
     });
 
@@ -198,7 +239,7 @@
       gpsBox.style.display = 'block';
       gpsBox.textContent = "Please turn ON Location / GPS on your phone...";
 
-      gpsWatchId = navigator.geolocation.watchPosition(
+      navigator.geolocation.watchPosition(
         (position) => {
           const { latitude, longitude, accuracy } = position.coords;
           gpsBadge.textContent = "GPS: Live";
