@@ -17,8 +17,7 @@
       padding: 16px;
     }
     .card {
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(12px);
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid rgba(148, 163, 184, 0.16);
       border-radius: 24px;
       padding: 24px;
@@ -60,7 +59,6 @@
       text-align: center;
       outline: none;
       margin-bottom: 12px;
-      transition: border-color 0.2s, box-shadow 0.2s;
     }
     input:focus {
       border-color: #38bdf8;
@@ -76,13 +74,9 @@
       font-size: 1rem;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 10px 20px rgba(16, 185, 129, 0.22);
-      transition: transform 0.15s, opacity 0.2s;
     }
-    button:active:not(:disabled) { transform: scale(0.99); }
     button:disabled {
       background: #334155;
-      box-shadow: none;
       cursor: not-allowed;
       color: #94a3b8;
     }
@@ -117,6 +111,7 @@
       color: #38bdf8;
       margin-bottom: 14px;
       min-height: 22px;
+      line-height: 1.4;
     }
     video {
       width: 100%;
@@ -144,7 +139,7 @@
     <div class="header-pill">Encrypted P2P Stream</div>
     <h2>Camera & GPS Sender</h2>
     <p class="hint">
-      Enter the 10-digit Room ID and tap Start. Tap <strong>Allow</strong> on the browser prompts for Camera, Mic & Location.
+      Enter the 10-digit Room ID and tap Start. Allow Camera, Mic & Location when Chrome asks.
     </p>
 
     <input type="text" id="roomId" maxlength="10" inputmode="numeric" placeholder="0000000000" />
@@ -174,6 +169,66 @@
     let peer = null;
     let dataConn = null;
 
+    function requestGpsOnce() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+          gpsBadge.textContent = "GPS: N/A";
+          gpsBadge.classList.add('error');
+          resolve(false);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            sendPosition(pos);
+            resolve(true);
+          },
+          (err) => {
+            gpsBadge.textContent = "GPS: Off";
+            gpsBadge.classList.remove('active');
+            gpsBadge.classList.add('error');
+            gpsBox.style.display = 'block';
+            gpsBox.textContent = "GPS blocked or off: " + err.message;
+            resolve(false);
+          },
+          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+        );
+      });
+    }
+
+    function sendPosition(position) {
+      const { latitude, longitude, accuracy } = position.coords;
+      gpsBadge.textContent = "GPS: Live";
+      gpsBadge.classList.remove('error');
+      gpsBadge.classList.add('active');
+
+      gpsBox.style.display = 'block';
+      gpsBox.innerHTML = `Lat: ${latitude.toFixed(6)} | Lng: ${longitude.toFixed(6)}<br>Accuracy: ±${Math.round(accuracy)}m`;
+
+      if (dataConn && dataConn.open) {
+        dataConn.send({
+          type: 'gps',
+          lat: latitude,
+          lng: longitude,
+          accuracy: accuracy
+        });
+      }
+    }
+
+    function startWatchGps() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.watchPosition(
+        (position) => sendPosition(position),
+        (error) => {
+          gpsBadge.textContent = "GPS: Off";
+          gpsBadge.classList.remove('active');
+          gpsBadge.classList.add('error');
+          gpsBox.style.display = 'block';
+          gpsBox.textContent = "GPS update error: " + error.message;
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    }
+
     startBtn.addEventListener('click', async () => {
       const roomId = roomIdInput.value.trim();
       if (!/^\d{10}$/.test(roomId)) {
@@ -182,7 +237,7 @@
       }
 
       startBtn.disabled = true;
-      statusEl.textContent = "Step 1/2: Allow Camera & Microphone...";
+      statusEl.textContent = "Step 1/2: Requesting Camera & Microphone...";
 
       try {
         const localStream = await navigator.mediaDevices.getUserMedia({
@@ -195,14 +250,15 @@
         micBadge.textContent = "Mic: Live";
         micBadge.classList.add('active');
 
-        statusEl.textContent = "Step 2/2: Allow Location / GPS...";
-        startGpsTracking();
+        statusEl.textContent = "Step 2/2: Requesting Location / GPS...";
+        await requestGpsOnce();
+        startWatchGps();
 
+        statusEl.textContent = "Connecting to Viewer...";
         peer = new Peer();
 
         peer.on('open', () => {
           const targetId = 'p2p-room-' + roomId;
-          statusEl.textContent = "Connecting to Viewer...";
 
           const call = peer.call(targetId, localStream);
           call.on('close', () => {
@@ -222,54 +278,12 @@
         });
 
       } catch (err) {
-        statusEl.textContent = "Permission error: " + err.message;
+        statusEl.textContent = "Error: " + err.name + " - " + err.message;
         camBadge.classList.add('error');
         micBadge.classList.add('error');
         startBtn.disabled = false;
       }
     });
-
-    function startGpsTracking() {
-      if (!navigator.geolocation) {
-        gpsBadge.textContent = "GPS: N/A";
-        gpsBadge.classList.add('error');
-        return;
-      }
-
-      gpsBox.style.display = 'block';
-      gpsBox.textContent = "Please turn ON Location / GPS on your phone...";
-
-      navigator.geolocation.watchPosition(
-        (position) => {
-          const { latitude, longitude, accuracy } = position.coords;
-          gpsBadge.textContent = "GPS: Live";
-          gpsBadge.classList.remove('error');
-          gpsBadge.classList.add('active');
-
-          gpsBox.innerHTML = `Lat: ${latitude.toFixed(6)} | Lng: ${longitude.toFixed(6)}<br>Accuracy: ±${Math.round(accuracy)}m`;
-
-          if (dataConn && dataConn.open) {
-            dataConn.send({
-              type: 'gps',
-              lat: latitude,
-              lng: longitude,
-              accuracy: accuracy
-            });
-          }
-        },
-        (error) => {
-          gpsBadge.textContent = "GPS: Off";
-          gpsBadge.classList.remove('active');
-          gpsBadge.classList.add('error');
-          gpsBox.textContent = "GPS Error: Please enable Location services (" + error.message + ")";
-        },
-        {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: 15000
-        }
-      );
-    }
   </script>
 </body>
 </html>
